@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pipecat-openai-codex"
+version = "0.1.0"
+description = "Community Pipecat integration for ChatGPT/Codex OAuth-backed OpenAI Responses access."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "httpx>=0.28,<1",
+  "openai>=2.0.0,<3",
+  "pipecat-ai[openai]>=0.0.107,<0.1",
+]
+
+[project.optional-dependencies]
+examples = [
+  "certifi>=2026.2.0,<2027",
+  "loguru>=0.7,<1",
+  "pipecat-ai[webrtc,runner,deepgram,openai]>=0.0.107,<0.1",
+  "python-dotenv>=1.0,<2",
+]
+dev = [
+  "ruff>=0.12.11,<1",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["I"]
