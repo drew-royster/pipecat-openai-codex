@@ -13,7 +13,7 @@ Use this checklist when publishing the package and listing it with Pipecat.
 
 ## Before announcing
 
-- [ ] Record a short demo video of the browser example working end to end.
+- [ ] Record a short demo video of the browser voice example working end to end.
 - [ ] Publish the package to the destination you want users to install from.
 - [ ] Verify the README install steps from a clean environment.
 - [ ] Confirm the latest supported Pipecat version range.

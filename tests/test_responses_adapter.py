@@ -70,8 +70,9 @@ def make_response(*, text="hello", model="gpt-5.4-mini", incomplete_reason=None)
 
 
 class FakeEventStream:
-    def __init__(self, events):
+    def __init__(self, events, response=None):
         self._events = events
+        self._response = response
 
     def __aiter__(self):
         return self._iterate()
@@ -83,13 +84,17 @@ class FakeEventStream:
     async def close(self):
         return None
 
+    async def get_final_response(self):
+        return self._response
+
 
 class FakeStreamManager:
-    def __init__(self, events):
+    def __init__(self, events, response=None):
         self._events = events
+        self._response = response
 
     async def __aenter__(self):
-        return FakeEventStream(self._events)
+        return FakeEventStream(self._events, response=self._response)
 
     async def __aexit__(self, exc_type, exc, exc_tb):
         return False
@@ -100,13 +105,15 @@ class FakeResponsesClient:
         self.response = response
         self.events = events or []
         self.create_calls = []
+        self.stream_calls = []
 
     async def create(self, **kwargs):
         self.create_calls.append(kwargs)
         return self.response
 
     def stream(self, **kwargs):
-        return FakeStreamManager(self.events)
+        self.stream_calls.append(kwargs)
+        return FakeStreamManager(self.events, response=self.response)
 
 
 class CodexResponsesAdapterTests(unittest.IsolatedAsyncioTestCase):
@@ -126,12 +133,36 @@ class CodexResponsesAdapterTests(unittest.IsolatedAsyncioTestCase):
             max_completion_tokens=42,
         )
 
-        request = fake_client.create_calls[0]
+        request = fake_client.stream_calls[0]
         self.assertEqual(request["instructions"], "System instruction\n\nDeveloper instruction")
         self.assertEqual(request["input"][0]["content"][0]["type"], "input_text")
         self.assertEqual(request["input"][1]["content"][0]["type"], "output_text")
         self.assertEqual(request["max_output_tokens"], 42)
         self.assertEqual(completion.choices[0].message.content, "Hello there")
+        self.assertEqual(fake_client.create_calls, [])
+
+    async def test_instructions_only_request_adds_empty_user_input(self):
+        fake_client = FakeResponsesClient(response=make_response(text="Hello there"))
+        adapter = CodexChatCompletionsAdapter(fake_client)
+
+        await adapter.create(
+            model="gpt-5.4-mini",
+            stream=False,
+            messages=[{"role": "developer", "content": "Say hello briefly"}],
+        )
+
+        request = fake_client.stream_calls[0]
+        self.assertEqual(request["instructions"], "Say hello briefly")
+        self.assertEqual(
+            request["input"],
+            [
+                {
+                    "type": "message",
+                    "role": "user",
+                    "content": [{"type": "input_text", "text": ""}],
+                }
+            ],
+        )
 
     async def test_stream_events_become_chat_completion_chunks(self):
         fake_client = FakeResponsesClient(

@@ -1,7 +1,5 @@
 import os
-import ssl
 
-import certifi
 from dotenv import load_dotenv
 from loguru import logger
 from pipecat.frames.frames import LLMRunFrame
@@ -22,25 +20,7 @@ from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
 
 from pipecat_openai_codex import OpenAICodexLLMService
 
-print("Starting Pipecat Codex example server...")
-
 load_dotenv(override=True)
-
-_ca_bundle = certifi.where()
-os.environ["SSL_CERT_FILE"] = _ca_bundle
-os.environ["REQUESTS_CA_BUNDLE"] = _ca_bundle
-os.environ["CURL_CA_BUNDLE"] = _ca_bundle
-
-_orig_create_default_context = ssl.create_default_context
-
-
-def _certifi_default_context(*args, **kwargs):
-    kwargs.setdefault("cafile", _ca_bundle)
-    return _orig_create_default_context(*args, **kwargs)
-
-
-ssl.create_default_context = _certifi_default_context
-ssl._create_default_https_context = _certifi_default_context
 
 DEVICE_SAMPLE_RATE = 16000
 
@@ -52,21 +32,22 @@ def require_env(name: str) -> str:
     return value
 
 
-async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
-    logger.info("Starting Pipecat pipeline")
-
+async def run_bot(transport: BaseTransport, runner_args: RunnerArguments) -> None:
     llm = OpenAICodexLLMService(
         model=os.getenv("OPENAI_CODEX_MODEL", "gpt-5.4-mini"),
         system_instruction=os.getenv(
             "BOT_SYSTEM_PROMPT",
             (
-                "You are a concise voice assistant running in a browser test client. "
+                "You are a concise browser voice assistant. "
                 "Respond naturally, keep answers short by default, and do not use markdown."
             ),
         ),
     )
 
-    stt = DeepgramFluxSTTService(api_key=require_env("DEEPGRAM_API_KEY"))
+    stt = DeepgramFluxSTTService(
+        api_key=require_env("DEEPGRAM_API_KEY"),
+        sample_rate=DEVICE_SAMPLE_RATE,
+    )
     tts = DeepgramTTSService(
         api_key=require_env("DEEPGRAM_API_KEY"),
         sample_rate=DEVICE_SAMPLE_RATE,
@@ -97,14 +78,15 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 
     task = PipelineTask(
         pipeline,
-        params=PipelineParams(
-            enable_metrics=True,
-            enable_usage_metrics=True,
-        ),
+        params=PipelineParams(),
     )
 
+    @task.event_handler("on_pipeline_error")
+    async def on_pipeline_error(task: PipelineTask, frame) -> None:
+        logger.error(frame.error)
+
     @transport.event_handler("on_client_connected")
-    async def on_client_connected(transport, client):
+    async def on_client_connected(transport: BaseTransport, client) -> None:
         logger.info("Client connected")
         context.add_message(
             {
@@ -115,7 +97,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         await task.queue_frames([LLMRunFrame()])
 
     @transport.event_handler("on_client_disconnected")
-    async def on_client_disconnected(transport, client):
+    async def on_client_disconnected(transport: BaseTransport, client) -> None:
         logger.info("Client disconnected")
         await task.cancel()
 
@@ -123,7 +105,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     await runner.run(task)
 
 
-async def bot(runner_args: RunnerArguments):
+async def bot(runner_args: RunnerArguments) -> None:
     transport = await create_transport(
         runner_args,
         {

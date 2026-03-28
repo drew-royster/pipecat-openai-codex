@@ -65,14 +65,16 @@ class CodexChatCompletionsAdapter:
     async def create(self, **kwargs: Any) -> Any:
         request = self._build_response_request(kwargs)
         stream = request.pop("stream", False)
+        stream_manager = self._responses_client.stream(**request)
 
         if stream:
             return CodexChatCompletionStream(
-                stream_manager=self._responses_client.stream(**request),
+                stream_manager=stream_manager,
                 request_model=request["model"],
             )
 
-        response = await self._responses_client.create(**request)
+        async with stream_manager as response_stream:
+            response = await response_stream.get_final_response()
         return _response_to_chat_completion(response)
 
     def _build_response_request(self, chat_params: dict[str, Any]) -> dict[str, Any]:
@@ -101,7 +103,13 @@ class CodexChatCompletionsAdapter:
         if input_items:
             request["input"] = input_items
         elif instructions:
-            request["input"] = []
+            request["input"] = [
+                {
+                    "type": "message",
+                    "role": "user",
+                    "content": [{"type": "input_text", "text": ""}],
+                }
+            ]
 
         max_output_tokens = _pick_first_given(
             chat_params.get("max_output_tokens", NOT_GIVEN),
