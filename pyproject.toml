@@ -8,11 +8,18 @@ version = "0.1.0"
 description = "Community Pipecat integration for ChatGPT/Codex OAuth-backed OpenAI Responses access."
 readme = "README.md"
 requires-python = ">=3.10"
+license = { text = "MIT" }
+keywords = ["pipecat", "openai", "codex", "chatgpt", "oauth", "responses"]
 dependencies = [
   "httpx>=0.28,<1",
   "openai>=2.0.0,<3",
   "pipecat-ai[openai]>=0.0.107,<0.1",
 ]
+
+[project.urls]
+Homepage = "https://github.com/drew-royster/pipecat-openai-codex"
+Repository = "https://github.com/drew-royster/pipecat-openai-codex"
+Issues = "https://github.com/drew-royster/pipecat-openai-codex/issues"
 
 [project.optional-dependencies]
 examples = [

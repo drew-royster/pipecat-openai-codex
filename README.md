@@ -69,6 +69,10 @@ See [examples/browser_echo_server/README.md](/Users/drewroyster/Documents/pipeca
 - Pipecat: `>=0.0.107,<0.1`
 - OpenAI SDK: `>=2.0.0,<3`
 
-## Publishing Notes
+## License
 
-Before publishing this repo publicly, add a project license and a short demo video. Pipecat's community integration guidance also expects a docs-listing PR against their docs repo.
+MIT. See [LICENSE](/Users/drewroyster/Documents/pipecat-openai-codex/LICENSE).
+
+## Community Publishing
+
+See [COMMUNITY_SUBMISSION.md](/Users/drewroyster/Documents/pipecat-openai-codex/COMMUNITY_SUBMISSION.md) for the remaining Pipecat community-listing steps.
